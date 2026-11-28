@@ -1,0 +1,28 @@
+name: Build Topaz and test XLSX import
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile Blazor and libraries
+        run: dotnet build TopazWebApp/Topaz.csproj --configuration Release -m:1 -p:NuGetAudit=true
+      - name: Test with synthetic XLSX fixtures
+        run: |
+          dotnet build tests/ParserSmoke --configuration Release -m:1 -p:NuGetAudit=true
+          dotnet run --no-build --configuration Release --project tests/ParserSmoke
