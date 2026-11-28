@@ -1,4 +1,4 @@
-@page "/import"
+﻿@page "/import"
 @using static Topaz.Data.Service.ServiceInfoMeasure;
 @using static Topaz.Data.ObservableExpression;
 @using Scaffold.Model
@@ -430,12 +430,10 @@
     </Buttons>
 </div>
 
-<Alert @ref="AlertImports" Color="AlertColor">
-    <AlertMessage>
-        @AlertTitle
-    </AlertMessage>
-    <AlertDescription>
-        @AlertTitle
-    </AlertDescription>
-</Alert>
+@if (RejectedImports > 0)
+{
+    <div class="alert alert-warning" role="status">
+        Книг с неподдерживаемым форматом или повреждёнными данными: @RejectedImports.
+    </div>
+}
 </div>

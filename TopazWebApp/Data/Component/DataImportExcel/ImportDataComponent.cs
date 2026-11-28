@@ -30,16 +30,25 @@ public class ImportDataComponent : ComponentBase
 
             foreach (var file in files)
             {
-                Interpreter interpreter = new(file.PhysicalPath!);
-                var localMeasure = interpreter.ParseMeasure();
-
-                if (localMeasure == null)
+                if (file.PhysicalPath is not { } path ||
+                    !string.Equals(Path.GetExtension(file.Name), ".xlsx", StringComparison.OrdinalIgnoreCase) ||
+                    !Guid.TryParse(Path.GetFileNameWithoutExtension(file.Name), out var id))
                     continue;
 
-                if (Guid.TryParse(file.Name[..file.Name.IndexOf('.')], out var guidFile))
-                    localMeasure.FileGuid = guidFile;
-
-                if (Measures.All(x => x.FileGuid != guidFile)) Measures.Add(localMeasure);
+                try
+                {
+                    using var interpreter = new Interpreter(path);
+                    var measure = interpreter.ParseMeasure();
+                    if (measure is not null && Measures.All(item => item.FileGuid != id))
+                    {
+                        measure.FileGuid = id;
+                        Measures.Add(measure);
+                    }
+                }
+                catch (Exception error) when (ServiceInfoMeasure.IsInvalidWorkbook(error))
+                {
+                    // A stale malformed file must not prevent opening the import page.
+                }
             }
 
             UpdateOne = true;
@@ -48,30 +57,7 @@ public class ImportDataComponent : ComponentBase
         await base.OnInitializedAsync();
     }
 
-    #region Обратная связь
-
-    protected Alert AlertImports { get; set; }
-
-    protected Color AlertColor { get; set; } = Color.Success;
-    protected string AlertTitle { get; set; }
-    protected string AlertDescription { get; set; }
-
-    public void AlertShow(TimeSpan duration, string title, string description, Color color)
-    {
-        AlertTitle = title;
-        AlertDescription = description;
-        AlertColor = color;
-
-        AlertImports.Show();
-
-        Task.Delay(duration).ContinueWith(_ =>
-        {
-            AlertImports.Hide();
-            StateHasChanged();
-        });
-    }
-
-    #endregion
+    protected int RejectedImports { get; private set; }
 
     #region Запросы DataGrid
 
@@ -275,7 +261,7 @@ public class ImportDataComponent : ComponentBase
             Directory.CreateDirectory(Path.Combine(HostingEnvironment.WebRootPath, "file"));
         var filesToUpload = new List<IFileEntry>(selectedFiles);
         selectedFiles.Clear();
-        await ServiceInfoMeasure.GetDataMeasures(filesToUpload);
+        RejectedImports = await ServiceInfoMeasure.GetDataMeasures(filesToUpload);
     }
 
     #endregion

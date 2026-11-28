@@ -15,30 +15,47 @@ public class ServiceInfoMeasure
     private IWebHostEnvironment HostingEnvironment { get; }
     public static ObservableCollection<Measure> Measures { get; set; } = new();
 
-    public async Task GetDataMeasures(List<IFileEntry> filesToUpload)
+    public async Task<int> GetDataMeasures(List<IFileEntry> filesToUpload)
     {
+        var rejected = 0;
         foreach (var file in filesToUpload)
         {
-            var guidFileMeasure = Guid.NewGuid();
-            var fileName = Path.Combine("file", $"{guidFileMeasure}{Path.GetExtension(file.Name)}");
-            var filePath = Path.Combine(HostingEnvironment.WebRootPath, fileName);
-
-            await using var stream = new FileStream(filePath, FileMode.Create);
-
-            await file.OpenReadStream().CopyToAsync(stream);
-
-            Interpreter interpreter = new(filePath);
-            var localMeasure = interpreter.ParseMeasure();
-
-            if (localMeasure == null)
-                continue;
-
-            localMeasure.FileGuid = guidFileMeasure;
-
-            if (Measures.All(x => x.FileGuid != guidFileMeasure))
+            if (!string.Equals(Path.GetExtension(file.Name), ".xlsx", StringComparison.OrdinalIgnoreCase))
             {
-                Measures.Add(localMeasure);
+                rejected++;
+                continue;
+            }
+
+            var id = Guid.NewGuid();
+            var path = Path.Combine(HostingEnvironment.WebRootPath, "file", $"{id}.xlsx");
+            var imported = false;
+            try
+            {
+                await using (var output = new FileStream(path, FileMode.CreateNew))
+                await using (var input = file.OpenReadStream())
+                    await input.CopyToAsync(output);
+
+                using var interpreter = new Interpreter(path);
+                var measure = interpreter.ParseMeasure();
+                if (measure is null)
+                    throw new FormatException("Не удалось прочитать данные измерения.");
+
+                measure.FileGuid = id;
+                Measures.Add(measure);
+                imported = true;
+            }
+            catch (Exception error) when (IsInvalidWorkbook(error))
+            {
+                rejected++;
+            }
+            finally
+            {
+                if (!imported) File.Delete(path);
             }
         }
+        return rejected;
     }
+
+    internal static bool IsInvalidWorkbook(Exception error) =>
+        error is FormatException or InvalidDataException or Interpreter.Exceptions.ConstructorException;
 }
