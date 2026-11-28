@@ -98,7 +98,13 @@ namespace Parser
             {
                 var subject = _ws.GetValue<string>(18, column)?.Trim();
                 if (string.IsNullOrEmpty(subject))
+                {
+                    // A real spacer column is allowed; a column containing metrics
+                    // without a subject must never disappear from the import.
+                    if (MetricRows.Any(row => HasValue(_ws.GetValue(row, column))))
+                        throw new FormatException($"Отсутствует объект измерения в столбце {column}.");
                     continue;
+                }
 
                 try
                 {
@@ -109,6 +115,9 @@ namespace Parser
                     throw new FormatException($"Некорректные показатели в столбце {column}.", ex);
                 }
             }
+
+            if (measure.MeasureGroups.Count == 0)
+                throw new FormatException("В книге отсутствуют группы измерений.");
 
             return measure;
         }
@@ -169,6 +178,11 @@ namespace Parser
                 throw new FormatException($"Отсутствует описание измерения в строке {row}.");
             return value[labelLength..].Trim();
         }
+
+        private static readonly int[] MetricRows = { 19, 20, 21, 22, 24, 25, 27, 28, 29, 30, 32, 33, 34, 35, 36, 37 };
+
+        private static bool HasValue(object? value) =>
+            value is not null && (value is not string text || !string.IsNullOrWhiteSpace(text));
 
         private T ReadMetric<T>(int row, int column) where T : struct
         {
