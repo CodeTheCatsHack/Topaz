@@ -372,3 +372,6 @@ FodyWeavers.xsd
 .idea
 log*.*
 
+
+# Temporary synthetic workbooks created by the browser test
+/tests/DemoSmoke/.topaz-*/
