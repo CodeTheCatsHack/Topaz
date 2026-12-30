@@ -1,0 +1,217 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@using System.Globalization
+@inject Measurements Store
+
+<header>
+    <div class="wrap bar">
+        <strong class="brand"><svg width="29" height="28" viewBox="0 0 29 28" aria-hidden="true">
+            <path d="M1 7 7 1H22L28 7 14.5 26Z" fill="#6ee7d2"/>
+            <path d="M1 7H28L14.5 26Z" fill="#20aeae"/><path d="M8 7H21L14.5 26Z" fill="#bffaf0"/>
+        </svg>Topaz</strong>
+        <span class="team">Code The Cats</span>
+        <span class="local">Локальное демо</span>
+    </div>
+</header>
+<main class="wrap">
+    <div class="bar title">
+        <div>
+            <h1>Качество мобильной связи</h1>
+            <p>@(Store.Caption ?? "Сравните скорость, качество речи и доставку SMS по объектам.")</p>
+        </div>
+        <div class="actions">
+            <a href="example.xlsx" download>Скачать пример XLSX</a>
+            <label class="button primary file">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M10 13V2M5 7l5-5 5 5M3 12v5h14v-5"/>
+                </svg>
+                @(busy ? "Чтение…" : "Импорт XLSX")
+                <InputFile @key="inputId" OnChange="Import" accept=".xlsx" disabled="@(busy || !ready)" aria-label="Импорт XLSX" />
+            </label>
+        </div>
+    </div>
+
+    @if (error is not null)
+    {
+        <div role="alert">@error @(all.Count > 0 ? "Предыдущие данные сохранены." : "")</div>
+    }
+
+    @if (all.Count == 0)
+    {
+        <section class="start">
+            <div>
+                <span class="overline">Синтетический протокол</span>
+                <h2>Шесть объектов в городе N</h2>
+                <p>Откройте готовый пример или скачайте книгу, измените числа и загрузите её через «Импорт XLSX».</p>
+                <button class="primary" @onclick="OpenExample" disabled="@(busy || !ready)">Открыть пример →</button>
+            </div>
+            <div class="preview" aria-hidden="true">
+                <span>Загрузка · Мбит/с</span>
+                <div><i style="width:100%"></i>63,5</div>
+                <div><i style="width:85%"></i>54,0</div>
+                <div><i style="width:76%"></i>48,0</div>
+                <div><i style="width:50%"></i>32,0</div>
+                <div><i style="width:39%"></i>24,5</div>
+                <div><i style="width:28%"></i>18,0</div>
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="filters bar" aria-label="Фильтры">
+            <label>Объект
+                <input type="search" placeholder="Например, Север" maxlength="80"
+                    @bind="query" @bind:event="oninput" @bind:after="Filter" />
+            </label>
+            <label>Загрузка, Мбит/с
+                <select @bind="speed" @bind:after="Filter">
+                    <option value="all">Любая скорость</option>
+                    <option value="low">Ниже 40</option>
+                    <option value="high">От 40</option>
+                </select>
+            </label>
+            <button class="reset" @onclick="Reset">Сбросить</button>
+            @if (report is not null)
+            {
+                <a class="button primary report" href="@report" download="topaz-report.xlsx">Скачать отчёт XLSX</a>
+            }
+        </section>
+        <div role="status">Объектов в выборке — @visible.Count из @all.Count</div>
+        @if (visible.Count == 0)
+        {
+            <section class="empty"><h2>Совпадений нет</h2><p>Измените запрос или сбросьте фильтры.</p></section>
+        }
+        else
+        {
+            <div class="overview">
+                <section class="summary">
+                    <h2>Сводка по выборке</h2>
+                    <dl>
+                        <dt>Средняя загрузка</dt>
+                        <dd>@Number(visible.Average(x => x.Download)) <small>Мбит/с</small></dd>
+                        <dt>Средняя оценка речи</dt>
+                        <dd>@Number(visible.Average(x => x.Mos), "0.00") <small>MOS</small></dd>
+                        <dt>Тестовые вызовы</dt>
+                        <dd>@visible.Sum(x => (long)x.Calls)</dd>
+                    </dl>
+                </section>
+                <section class="chart">
+                    <h2>Скорость загрузки <small>Мбит/с</small></h2>
+                    @foreach (var site in visible)
+                    {
+                        <div class="plot">
+                            <span>@site.Name</span>
+                            <div><i style="width:@Width(site)"></i></div>
+                            <strong>@Number(site.Download)</strong>
+                        </div>
+                    }
+                </section>
+            </div>
+            <section class="table">
+                <h2>Показатели по объектам</h2>
+                <div class="scroll" tabindex="0" role="region" aria-label="Таблица измерений">
+                    <table>
+                        <thead><tr>
+                            <th>Объект</th><th>Загрузка<br />Мбит/с</th><th>Отдача<br />Мбит/с</th>
+                            <th>Неуспешные<br />вызовы, %</th><th>Речь<br />MOS</th><th>Потери<br />SMS, %</th><th>Вызовы<br />шт.</th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach (var site in visible)
+                            {
+                                <tr>
+                                    <th scope="row">@site.Name</th><td>@Number(site.Download)</td><td>@Number(site.Upload)</td>
+                                    <td>@Number(site.Failures)</td><td>@Number(site.Mos, "0.00")</td><td>@Number(site.Sms)</td><td>@site.Calls</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+    <footer>Только синтетические XLSX до 1 МиБ. Обновление страницы очистит выборку. Средние рассчитаны по объектам без весов.</footer>
+</main>
+
+@code {
+    private static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
+    private bool ready, busy;
+    private int inputId;
+    private string? error, report;
+    private string query = "", speed = "all";
+    private List<Site> all = [], visible = [];
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            ready = true;
+            StateHasChanged();
+        }
+    }
+
+    private static string Number(double n, string format = "0.0") => n.ToString(format, Ru);
+    private string Width(Site site) =>
+        (all[0].Download > 0 ? 100 * site.Download / all[0].Download : 0).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private void OpenExample() => Load(new MemoryStream(Workbooks.Example()));
+
+    private async Task Import(InputFileChangeEventArgs args)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var file = args.File;
+            if (!file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) || file.Size is 0 or > WorkbookReader.MaxBytes)
+            {
+                error = "Выберите непустой XLSX до 1 МиБ.";
+                return;
+            }
+            await using var upload = file.OpenReadStream(WorkbookReader.MaxBytes);
+            using var data = new MemoryStream();
+            await upload.CopyToAsync(data);
+            data.Position = 0;
+            Load(data);
+        }
+        catch (IOException)
+        {
+            error = "Не удалось прочитать файл. Повторите импорт.";
+        }
+        finally
+        {
+            busy = false;
+            inputId++;
+        }
+    }
+
+    private void Load(Stream data)
+    {
+        try
+        {
+            var measure = WorkbookReader.Read(data);
+            Store.Replace(measure);
+            all = Store.Read();
+            error = null;
+            Reset();
+        }
+        catch (FormatException e)
+        {
+            error = e.Message;
+        }
+    }
+
+    private void Reset()
+    {
+        query = "";
+        speed = "all";
+        Filter();
+    }
+
+    private void Filter()
+    {
+        visible = all.Where(x => x.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
+            && (speed == "all" || (speed == "low" ? x.Download < 40 : x.Download >= 40))).ToList();
+        report = visible.Count == 0 ? null
+            : $"data:{Workbooks.Mime};base64,{Convert.ToBase64String(Workbooks.Report(Store.Caption!, visible))}";
+    }
+}

@@ -1,0 +1,17 @@
+@page "/"
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/" />
+    <title>Topaz · Качество связи</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="demo.css" />
+</head>
+<body>
+    <Dashboard @rendermode="InteractiveServer" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>
