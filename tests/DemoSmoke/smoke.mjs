@@ -112,6 +112,8 @@ async function run(browser, secondRun) {
     assert.equal(await page.getByRole('alert').count(), 0);
     await page.setViewportSize({width: 390, height: 844});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await page.locator('.scroll').evaluate(el => el.scrollWidth > el.clientWidth));
+    assert.ok(await page.locator('thead').evaluate(el => el.offsetHeight < 90));
     console.log('PASS invalid XLSX variants, empty results, replacement and mobile layout');
   } finally {
     if (errors.length) console.log(errors);
